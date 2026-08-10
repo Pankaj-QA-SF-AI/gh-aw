@@ -27,6 +27,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"sync"
 
@@ -263,9 +264,14 @@ func grypeRunOnImage(imageRef string, verbose bool) (*grypeOutput, error) {
 
 	// Parse JSON output regardless of exit code — grype exits non-zero when vulnerabilities
 	// are found (exit 1), so a non-zero exit does not necessarily indicate a tool failure.
+	// A report is only trustworthy when grype actually emitted a JSON document: grype also
+	// exits 1 without any report when it cannot load its vulnerability database (for example
+	// when the database host is unreachable), and treating that as an empty result would
+	// silently report zero vulnerabilities.
 	var output grypeOutput
 	var parseErr error
-	if stdout.Len() > 0 && strings.HasPrefix(strings.TrimSpace(stdout.String()), "{") {
+	hasReport := stdout.Len() > 0 && strings.HasPrefix(strings.TrimSpace(stdout.String()), "{")
+	if hasReport {
 		parseErr = json.Unmarshal(stdout.Bytes(), &output)
 	}
 
@@ -279,13 +285,13 @@ func grypeRunOnImage(imageRef string, verbose bool) (*grypeOutput, error) {
 		}
 		exitCode := exitErr.ExitCode()
 		// Exit code 1 means grype found vulnerabilities — that is expected and parseable.
-		// Any other non-zero code signals a real tool failure.
-		if exitCode != 1 || (parseErr != nil && stdout.Len() == 0) {
+		// Any other non-zero code, or a missing report, signals a real tool failure.
+		if exitCode != 1 || !hasReport {
 			stderrStr := strings.TrimSpace(stderr.String())
 			if stderrStr != "" {
 				grypeLog.Printf("grype stderr for %s: %s", imageRef, stderrStr)
 			}
-			scanErr := fmt.Errorf("grype failed with exit code %d on %s", exitCode, imageRef)
+			scanErr := grypeScanFailureError(imageRef, exitCode, stderr.String())
 			grypeScanResultCache.setError(imageRef, scanErr)
 			return nil, scanErr
 		}
@@ -298,8 +304,37 @@ func grypeRunOnImage(imageRef string, verbose bool) (*grypeOutput, error) {
 		return nil, scanErr
 	}
 
+	if !hasReport {
+		// grype exited successfully but produced no report, so there is nothing to trust.
+		scanErr := fmt.Errorf("grype produced no vulnerability report for %s", imageRef)
+		grypeScanResultCache.setError(imageRef, scanErr)
+		return nil, scanErr
+	}
+
 	grypeScanResultCache.set(imageRef, &output)
 	return &output, nil
+}
+
+// grypeScanFailureError builds a scan failure error that includes the last meaningful
+// line of grype's stderr, so operators can distinguish a genuine tool failure (for
+// example an unreachable vulnerability database) from a missing image.
+func grypeScanFailureError(imageRef string, exitCode int, stderrOutput string) error {
+	detail := lastNonEmptyLine(stderrOutput)
+	if detail == "" {
+		return fmt.Errorf("grype failed with exit code %d on %s", exitCode, imageRef)
+	}
+	return fmt.Errorf("grype failed with exit code %d on %s: %s", exitCode, imageRef, detail)
+}
+
+// lastNonEmptyLine returns the final non-blank line of the given output, trimmed.
+func lastNonEmptyLine(output string) string {
+	lines := strings.Split(output, "\n")
+	for _, line := range slices.Backward(lines) {
+		if trimmed := strings.TrimSpace(line); trimmed != "" {
+			return trimmed
+		}
+	}
+	return ""
 }
 
 // grypeDisplayFindings renders grype vulnerability findings using the CompilerError

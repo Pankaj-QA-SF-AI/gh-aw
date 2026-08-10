@@ -4,6 +4,7 @@ package cli
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -337,4 +338,85 @@ func prependFakeDockerToPath(t *testing.T, stdout string) {
 		t.Fatalf("Failed to write fake docker executable: %v", err)
 	}
 	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
+// prependFakeDockerWithExitToPath installs a fake docker executable that writes the
+// given stdout and stderr and terminates with the given exit code, so grype exit
+// code handling can be exercised without a real scanner.
+func prependFakeDockerWithExitToPath(t *testing.T, stdout, stderr string, exitCode int) {
+	t.Helper()
+
+	binDir := t.TempDir()
+	dockerPath := filepath.Join(binDir, "docker")
+	script := fmt.Sprintf("#!/bin/sh\nprintf '%%s' '%s'\nprintf '%%s' '%s' >&2\nexit %d\n", stdout, stderr, exitCode)
+	if err := os.WriteFile(dockerPath, []byte(script), 0o755); err != nil {
+		t.Fatalf("Failed to write fake docker executable: %v", err)
+	}
+	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
+// TestGrypeRunOnImage_FailsWhenVulnerabilityDatabaseUnavailable ensures that a grype
+// run which exits 1 without emitting a report (as happens when the vulnerability
+// database cannot be downloaded) is reported as a scan failure rather than silently
+// treated as an image with zero vulnerabilities.
+func TestGrypeRunOnImage_FailsWhenVulnerabilityDatabaseUnavailable(t *testing.T) {
+	prependFakeDockerWithExitToPath(t, "", "[0003] ERROR failed to load vulnerability db: database does not exist", 1)
+
+	_, err := grypeRunOnImage("ghcr.io/org/db-unavailable:v1", false)
+	if err == nil {
+		t.Fatal("Expected an error when grype cannot load its vulnerability database")
+	}
+	if !strings.Contains(err.Error(), "failed to load vulnerability db") {
+		t.Errorf("Expected the grype stderr detail in the error, got: %v", err)
+	}
+}
+
+// TestGrypeRunOnImage_FailsWhenNoReportProduced ensures a successful exit without a
+// JSON report is treated as a failure rather than an empty result.
+func TestGrypeRunOnImage_FailsWhenNoReportProduced(t *testing.T) {
+	prependFakeDockerWithExitToPath(t, "", "", 0)
+
+	_, err := grypeRunOnImage("ghcr.io/org/no-report:v1", false)
+	if err == nil {
+		t.Fatal("Expected an error when grype produces no report")
+	}
+	if !strings.Contains(err.Error(), "no vulnerability report") {
+		t.Errorf("Expected a missing report error, got: %v", err)
+	}
+}
+
+// TestGrypeRunOnImage_AcceptsExitCode1WithReport ensures the expected "vulnerabilities
+// found" exit code is still parsed as a successful scan.
+func TestGrypeRunOnImage_AcceptsExitCode1WithReport(t *testing.T) {
+	prependFakeDockerWithExitToPath(t, `{"matches":[]}`, "", 1)
+
+	output, err := grypeRunOnImage("ghcr.io/org/findings-report:v1", false)
+	if err != nil {
+		t.Fatalf("Expected exit code 1 with a report to be parsed, got: %v", err)
+	}
+	if output == nil {
+		t.Fatal("Expected a parsed grype report")
+	}
+}
+
+func TestLastNonEmptyLine(t *testing.T) {
+	tests := []struct {
+		name     string
+		input    string
+		expected string
+	}{
+		{"empty", "", ""},
+		{"blank lines only", "\n  \n\n", ""},
+		{"single line", "boom", "boom"},
+		{"trailing newline", "first\nlast\n", "last"},
+		{"trailing blank lines", "first\nlast\n\n  \n", "last"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := lastNonEmptyLine(tt.input); got != tt.expected {
+				t.Errorf("lastNonEmptyLine(%q) = %q, want %q", tt.input, got, tt.expected)
+			}
+		})
+	}
 }

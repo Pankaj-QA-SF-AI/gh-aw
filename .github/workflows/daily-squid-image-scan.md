@@ -49,6 +49,10 @@ post-steps:
         echo "::error::Scan output not found. The compile step did not produce output."
         exit 1
       fi
+      if grep -qE '(syft|grype|grant) scan failed for [0-9]+ image' "$output"; then
+        echo "::error::A container scanner failed to run, so the scan results are incomplete. Common causes are an unreachable vulnerability database or registry."
+        exit 1
+      fi
       if grep -qE ': error: \[Critical\]' "$output"; then
         echo "::error::Critical vulnerabilities detected in container images."
         exit 1
@@ -78,17 +82,22 @@ Review the Syft SBOM, Grype vulnerability, and Grant license scan results in
    Use the title `Container findings for <image-name>` so repeated findings for
    the same image are deduplicated. If the scan step failed to produce output,
    create a `Container scan operational failure` issue.
-3. If there are no findings and no operational errors, call `noop`.
-4. Format each image issue with `###` and `####` headings only. Keep a visible
+3. If the output contains a `<scanner> scan failed for <N> image(s)` line, the
+   scan is incomplete: create a `Container scan operational failure` issue that
+   lists the affected scanner, the affected images, and the reported reason (for
+   example an unreachable vulnerability database). Never treat images covered by
+   a failed scanner as clean.
+4. If there are no findings and no operational errors, call `noop`.
+5. Format each image issue with `###` and `####` headings only. Keep a visible
    `### Summary` section at the top, and wrap verbose per-vulnerability or
    per-license breakdowns in `<details><summary>...</summary>` blocks.
-5. In each image issue, include:
+6. In each image issue, include:
    - the image name and pinned reference;
    - every vulnerability with severity, CVE ID, package, installed version, and
      fixed versions;
    - every rejected or unknown license and the affected package;
    - actionable remediation guidance.
-6. Keep the report factual and compact. Never omit lower-severity
+7. Keep the report factual and compact. Never omit lower-severity
    vulnerabilities.
 
 The configured `create-issue` safe output is the only allowed write operation.
