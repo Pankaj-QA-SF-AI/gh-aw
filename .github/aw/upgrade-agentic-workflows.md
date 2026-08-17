@@ -157,9 +157,10 @@ If compilation fails, work through errors systematically:
      github:
        mode: mcp-remote
    
-   # New format (prefer cli mode — use mcp-local or mcp-remote only when MCP-specific fields are needed)
+   # New format for GitHub MCP tools
    tools:
      github:
+       mode: mcp-local
        toolsets: [default]
    ```
 

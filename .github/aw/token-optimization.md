@@ -84,7 +84,6 @@ engine: copilot
 tools:
   github:
     mode: cli
-    toolsets: [default, pull_requests]
 ---
 
 Fetch all open PRs in ${{ github.repository }}, compute the merge rate, identify authors with the most contributions, and create a weekly summary discussion.
@@ -145,10 +144,10 @@ Create a concise weekly PR summary discussion.
 tools:
   github:
     mode: cli      # ✅ preferred — pre-authenticated gh CLI, no MCP server startup
-    toolsets: [default]
 ```
 
 Agent reads GitHub via `gh issue list`, `gh pr view`, etc. and pipes through `jq` before data enters context. `mode: mcp-local` starts a Docker-based MCP server with startup latency and verbose tool results.
+Do not add `toolsets`, `allowed`, `version`, or `args` in `cli` mode; those fields configure the GitHub MCP server.
 
 ### `tools.mcp-mode: cli` (other MCP servers as CLIs)
 

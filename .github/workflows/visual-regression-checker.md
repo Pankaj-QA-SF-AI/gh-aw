@@ -16,6 +16,10 @@ permissions:
   contents: read
   pull-requests: read
 engine: copilot
+sandbox:
+  agent:
+    runtime: docker-sudo-iptables
+    allow-host-ports: [4321]
 imports:
   - shared/otlp.md
   - shared/reporting.md
