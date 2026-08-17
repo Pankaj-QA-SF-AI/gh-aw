@@ -73,8 +73,8 @@ The engine is detected at compile time from the `engine:` field and injected as 
 
 Sub-agents **do not have their own MCP servers** — they run in the parent's agent environment without independent tool config. For file system and shell access, enable on the parent workflow:
 
-- **`tools.mcp-mode: cli`** — mounts MCP servers as CLI tools for authenticated `gh` calls. Recommended for any sub-agent that reads/writes repo content.
-- **`tools.github.mode: cli`** — routes GitHub API calls through the `gh` CLI; recommended for private repos or the GitHub MCP toolset.
+- **`tools.mcp-mode: cli`** — mounts selected MCP servers as CLI wrappers. It can wrap GitHub MCP but does not provide authenticated `gh`.
+- **`tools.github.mode: cli`** — routes GitHub API calls through the authenticated `gh` CLI; recommended for shell-based GitHub access.
 
 ```yaml
 ---

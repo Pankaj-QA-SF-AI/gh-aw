@@ -15,6 +15,7 @@ Design and create new workflow files under `.github/workflows/` using the instal
 - [workflow-constraints.md](workflow-constraints.md)
 - [workflow-patterns.md](workflow-patterns.md)
 - [safe-outputs.md](safe-outputs.md)
+- [security-profiles.md](security-profiles.md)
 - [syntax.md](syntax.md)
 - [mcp-clis.md](mcp-clis.md)
 
@@ -170,13 +171,13 @@ See [workflow-constraints.md](workflow-constraints.md) for the read-only securit
 - `bash` and `edit` are enabled by default in sandboxed workflows; do not add them unless you are restricting them.
 - For GitHub reads, prefer `tools.github.mode: cli` and instruct the agent to use `gh` commands.
 - For non-GitHub MCP servers, prefer `tools.mcp-mode: cli` and instruct the agent to use the mounted `mcp-clis` commands.
+- Follow [security-profiles.md](security-profiles.md); never combine `mode: cli` with MCP-only `toolsets`, `allowed`, `version`, or `args`.
 - Combined configuration example for GitHub reads plus non-GitHub MCP CLI access:
 
   ```yaml
   tools:
     github:
       mode: cli
-      toolsets: [default]
     mcp-mode: cli
   ```
 
@@ -290,7 +291,6 @@ permissions:
 tools:
   github:
     mode: cli
-    toolsets: [default]
   mcp-mode: cli
 safe-outputs:
   add-comment:

@@ -89,7 +89,11 @@ Capabilities that an AI agent can use during workflow execution. Tools are confi
 
 ### GitHub Access Mode (`tools.github.mode`)
 
-A `tools.github` field that controls how the agent accesses GitHub APIs. Three canonical values are supported: `cli` (recommended default — pre-authenticated `gh` CLI, no MCP server registered, token never exposed to the agent container; replaces the deprecated `features.cli-proxy: true`), `mcp-local` (Docker-based GitHub MCP server, for workflows that need MCP-only fields), and `mcp-remote` (hosted GitHub MCP server at `api.githubcopilot.com`; requires additional authentication). The legacy values `gh-proxy` (= `cli`), `local` (= `mcp-local`), and `remote` (= `mcp-remote`) are still accepted for backward compatibility and migrated by `gh aw fix`. See [GitHub Tools Reference](/gh-aw/reference/github-tools/).
+A `tools.github` field that selects GitHub API access through the pre-authenticated `gh` CLI (`cli`), a local Docker GitHub MCP server (`mcp-local`), or the hosted GitHub MCP service (`mcp-remote`). This selector is independent from the sandbox runtime and `tools.mcp-mode`. Legacy values are accepted only for migration. See [Security Profile Selection](/gh-aw/reference/security-profiles/) and [GitHub Tools Reference](/gh-aw/reference/github-tools/).
+
+### MCP Exposure Mode (`tools.mcp-mode`)
+
+A `tools` field that controls whether user-facing MCP servers are exposed as native MCP tools (`default`, or omitted) or CLI wrappers on `PATH` (`cli`). It does not select GitHub access. The legacy `tools.cli-proxy` field migrates to this setting.
 
 ### Allowed Repos (`tools.github.allowed-repos`)
 
@@ -1440,7 +1444,7 @@ A `sandbox.agent` field that selects the sandbox security and topology profile. 
 - `docker-sbx` — KVM microVM; the compiler handles the required privileged setup.
 - `cloud-hypervisor` — Preview KVM runtime with its required privileged launcher.
 
-Omitting `runtime` is equivalent to `runtime: docker`. The removed `sandbox.agent.sudo` and `sandbox.agent.legacy-security` fields are migrated by `gh aw fix --write`. See [Sandbox Configuration](/gh-aw/reference/sandbox/) and [Agent Runtimes](/gh-aw/reference/agent-runtimes/).
+Omitting `runtime` is equivalent to the valid explicit value `runtime: docker`. The removed `sandbox.agent.sudo` and `sandbox.agent.legacy-security` fields are migrated by `gh aw fix --write`. See [Security Profile Selection](/gh-aw/reference/security-profiles/), [Sandbox Configuration](/gh-aw/reference/sandbox/), and [Agent Runtimes](/gh-aw/reference/agent-runtimes/).
 
 ```aw wrap
 sandbox:
